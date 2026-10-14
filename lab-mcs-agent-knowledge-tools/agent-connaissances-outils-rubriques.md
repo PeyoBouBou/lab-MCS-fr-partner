@@ -77,6 +77,7 @@ Microsoft Copilot Studio permet de construire des agents d'IA sophistiqués sans
 
 
 
+<a id="prerequis"></a>
 ## ✅ Prérequis
 
 - Un accès à Microsoft Copilot Studio, en version d'essai ou sur un environnement licencié.
@@ -96,6 +97,7 @@ Les documents utilisés par le lab sont attendus dans le répertoire [`Docs`](Do
 > N'importe quel PDF, document Word ou fichier texte ferait l'affaire pour l'exercice. Le guide de licences est retenu parce qu'il contient des informations chiffrées, précises et absentes des connaissances générales du modèle : c'est ce qui rend la démonstration de l'ancrage convaincante.
 
 
+<a id="basculer-d-experience"></a>
 ### Se repérer entre les deux expériences de Copilot Studio
 
 Copilot Studio propose une nouvelle expérience de création et conserve l'accès à l'expérience précédente. Le lab se déroule dans la **nouvelle expérience**, mais utilise le canevas de création classique, accessible depuis celle-ci. Savoir reconnaître les deux évite de perdre du temps.
@@ -147,6 +149,7 @@ Vous allez construire un agent Copilot Studio à partir de zéro, l'ancrer dans 
 ## 🛠️ Instructions par cas d'usage
 
 
+<a id="cas-1-creer-et-configurer-un-agent"></a>
 ## 🧱 Cas d'usage nº 1 : créer et configurer votre premier agent
 
 > [!IMPORTANT]
@@ -264,6 +267,7 @@ Créer un agent Copilot Studio entièrement configuré, avec des instructions ex
 
   
 
+<a id="cas-2-sources-de-connaissances"></a>
 ## 🧱 Cas d'usage nº 2 : ancrer l'agent dans des sources de connaissances
 
 > [!IMPORTANT]
@@ -422,6 +426,7 @@ Un point particulièrement intéressant à observer est la capacité de **Copilo
 
 
 
+<a id="cas-3-outils"></a>
 ## 🧱 Cas d'usage nº 3 : étendre l'agent avec des outils
 
 > [!IMPORTANT]
@@ -598,6 +603,7 @@ Créer et configurer deux outils de nature différente : un outil basé sur un c
 
 
 
+<a id="cas-4-rubriques"></a>
 ## 🧱 Cas d'usage nº 4 : structurer les conversations avec des rubriques
 
 > [!IMPORTANT]
