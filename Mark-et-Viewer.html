@@ -9,17 +9,25 @@
 
   Modes d'ouverture
     - Page servie en HTTP (Live Preview, python -m http.server…) : le Markdown indiqué par ?md= est chargé automatiquement.
-    - Double-clic ou raccourci (file://) : le navigateur interdit cette lecture. L'utilisateur choisit le fichier avec
-      « Ouvrir le fichier Lab ». Si son chemin n'est pas indiqué par ?md=, il choisit aussi le dossier du Markdown
-      avec « Choisir le dossier des images » pour autoriser la lecture des images relatives (Images/…).
-    - Sans ?md= : aucune lecture automatique, seule la sélection manuelle est proposée.
-      Le choix de dossier fonctionne pour tout lab sans liste de noms de fichiers prédéfinis.
+    - Glisser-déposer : déposez sur la page le dossier de la formation, ou son fichier .md avec ses dossiers
+      (Images, Docs…). Un .md déposé seul s'ouvre, mais sans ses images.
+    - Double-clic ou ouverture manuelle : « Ouvrir un formation » sélectionne le dossier de la formation ;
+      le lecteur y ouvre son fichier .md (ou .markdown) et charge ses images et documents (Images, Docs, etc.).
+      Le navigateur ne donne accès aux fichiers voisins d'un .md que par la sélection du dossier.
+      Aucun fichier n'est envoyé sur un serveur.
+    - Le lecteur peut être placé n'importe où : les ressources sont résolues dans le projet sélectionné.
+      Les liens vers un dossier affichent la liste de ses fichiers ; les documents sont téléchargeables.
+      Un lien vers le Markdown d'une autre formation invite à choisir le dossier de cette formation.
+      Les anciens liens interformations en .html sont redirigés vers le Markdown de même nom.
+    - L'icône de copie à côté du chemin copie le répertoire de ce viewer (avec \ final), sans le nom du fichier.
+    - « Actualiser » relit le projet ; avec le sélecteur de secours, il faut sélectionner à nouveau son dossier.
 
   Contenu pris en charge
     - Front matter YAML optionnel (description, difficulty, duration), affiché dans l'en-tête.
     - Encadrés GitHub (> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]).
     - Ancres <a id="…"></a> placées juste avant un titre, pour les liens internes (#…).
-    - Chemins relatifs (images, liens) résolus par rapport au fichier .md.
+    - Chemins relatifs (images, liens) résolus à partir de la racine du projet, qui contient le .md.
+      Les chemins ./ et les espaces encodés sont acceptés ; sortir du projet avec ../ est interdit.
     - Suivi local des étapes numérotées et validation indépendante des chapitres de manipulation.
       Les sections « Instructions pas à pas » sont privilégiées ; à défaut, les sections h2 avec des listes numérotées.
     - Le HTML brut n'est pas interprété : il est affiché comme du texte (protection contre l'injection de script).
@@ -90,6 +98,8 @@ header p{margin:.4rem 0}
 .directory-row{display:flex;align-items:center;gap:.4rem}
 .directory-row>span{min-width:0}
 .copy-code.copy-directory{position:static;flex:0 0 44px}
+.drop-zone{margin:8px 0;padding:14px;border:2px dashed #8a8a8a;border-radius:8px;text-align:center}
+.drop-zone.over,body.dragging .drop-zone{border-color:#0f6cbd;background:#e8f1fb}
 .file-location .copy-feedback{color:#bff5d9}
 .file-location .copy-feedback[data-error="true"]{color:#ffd0bd}
 /* Barre d'outils (Ouvrir / Actualiser) et boutons */
@@ -103,6 +113,8 @@ header :focus-visible{outline-color:#ffcd81}
 [hidden]{display:none!important}
 /* Zone du document rendu */
 main{background:white;border:1px solid var(--line);border-radius:.8rem;padding:clamp(1.1rem,4vw,3rem);min-width:0}
+#viewer-resources{background:white;border:1px solid var(--line);border-radius:.8rem;padding:1rem 1.5rem;margin-bottom:1rem}
+#viewer-resources h2{margin-top:0}
 .empty{color:var(--muted);margin:0}
 main h1,main h2,main h3,main h4{line-height:1.3;scroll-margin-top:1rem;overflow-wrap:anywhere}
 main h1{font-size:clamp(1.8rem,4vw,2.7rem);letter-spacing:-.025em;margin-top:0}
@@ -186,21 +198,26 @@ tbody tr:nth-child(even){background:#fafbfe}
 <p id="viewer-description" class="lab-description" hidden></p>
 <dl id="viewer-properties" class="lab-properties" hidden></dl>
 <div id="viewer-toolbar" class="toolbar" aria-label="Commandes du lecteur" hidden>
-<button id="viewer-open" type="button" aria-describedby="viewer-location">Ouvrir le fichier Lab</button>
+<button id="viewer-open" type="button" aria-describedby="viewer-location">Ouvrir un formation</button>
 <button id="viewer-reload" type="button">Actualiser l’affichage</button>
-<button id="viewer-images-folder" type="button" hidden>Choisir le dossier des images</button>
 </div>
 <div id="viewer-location" class="file-location" hidden>
+<p id="viewer-training-hint" role="status" hidden></p>
+<div class="directory-row">
+<span id="viewer-path"></span>
+<button id="viewer-copy-path" class="copy-code copy-directory" type="button" aria-label="Copier le répertoire du viewer" title="Copier le répertoire du viewer"></button>
+</div>
+<p id="viewer-path-feedback" class="copy-feedback" hidden></p>
 <div class="directory-row">
 <span id="viewer-directory"></span>
 <button id="viewer-copy-directory" class="copy-code copy-directory" type="button" aria-label="Copier le chemin du répertoire courant" title="Copier le chemin du répertoire courant"></button>
 </div>
+<div id="viewer-drop" class="drop-zone" tabindex="-1">Glissez ici le dossier de la formation, ou son fichier .md avec ses dossiers Images, Docs…</div>
 <p id="viewer-location-help"></p>
 <p id="viewer-directory-feedback" class="copy-feedback" hidden></p>
 </div>
-<!-- Sélecteur de fichier de secours, pour les navigateurs sans showOpenFilePicker (Firefox, Safari) -->
-<input id="viewer-file" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden aria-label="Choisir un fichier Markdown">
-<input id="viewer-folder" type="file" webkitdirectory multiple hidden aria-label="Choisir le dossier du Markdown et des images">
+<!-- Sélecteur de dossier de secours, pour les navigateurs sans showDirectoryPicker -->
+<input id="viewer-folder" type="file" webkitdirectory multiple hidden aria-label="Choisir le dossier du projet">
 <!-- Messages annoncés aux lecteurs d'écran (chargement, copie…) -->
 <p id="viewer-status" class="sr-only" role="status" aria-live="polite"></p>
 </div>
@@ -218,6 +235,11 @@ tbody tr:nth-child(even){background:#fafbfe}
 <!-- Messages d'erreur et zone de rendu du Markdown -->
 <div class="shell document-layout">
 <div id="viewer-error" role="alert" hidden></div>
+<section id="viewer-resources" aria-labelledby="viewer-resources-title" tabindex="-1" hidden>
+<h2 id="viewer-resources-title">Ressources du projet</h2>
+<p>Les fichiers s’enregistrent sur votre poste avant leur ouverture dans l’application adaptée.</p>
+<ul id="viewer-resources-list"></ul>
+</section>
 <main id="viewer-content" tabindex="-1" aria-label="Document Markdown">
 <p class="empty">Le document s’affichera ici après son chargement.</p>
 </main>
@@ -319,9 +341,11 @@ THE SOFTWARE.
   const errorBox = document.getElementById('viewer-error');
   const openButton = document.getElementById('viewer-open');
   const reloadButton = document.getElementById('viewer-reload');
-  const folderButton = document.getElementById('viewer-images-folder');
-  const input = document.getElementById('viewer-file');
   const folderInput = document.getElementById('viewer-folder');
+  const trainingHint = document.getElementById('viewer-training-hint');
+  const resources = document.getElementById('viewer-resources');
+  const resourcesTitle = document.getElementById('viewer-resources-title');
+  const resourcesList = document.getElementById('viewer-resources-list');
   const toc = document.getElementById('viewer-toc');
   const tocLinks = document.getElementById('viewer-toc-links');
   const tocMinimize = document.getElementById('viewer-toc-minimize');
@@ -344,7 +368,7 @@ THE SOFTWARE.
   const requestedName = requestedUrl ? decodeName(requestedUrl) : '';
   const directoryCopy = document.getElementById('viewer-copy-directory');
   let selectionMode = false;          // true si le document affiché vient d'une sélection manuelle
-  let imageSource = null;
+  let project = null;
   function decodeName(url) {
     const name = url.pathname.split('/').pop();
     try { return decodeURIComponent(name); } catch { return name; }
@@ -357,32 +381,34 @@ THE SOFTWARE.
     directoryPath = isLocal
       ? (directoryUrl.hostname ? '\\\\' + directoryUrl.hostname : '') + decodeURIComponent(directoryUrl.pathname).replace(/^\/(?=[A-Za-z]:)/, '').replaceAll('/', '\\')
       : directoryUrl.href;
-    document.getElementById('viewer-directory').textContent = imageSource
-      ? `Dossier autorisé pour les images : ${imageSource.name}`
+    document.getElementById('viewer-directory').textContent = project
+      ? `Formation : ${project.name} — ${project.markdownName}`
       : (isLocal ? (baseUrl ? 'Dossier du Markdown : ' : 'Dossier du lecteur (pas du Markdown) : ') : 'Adresse du dossier : ') + directoryPath;
-    directoryCopy.hidden = Boolean(imageSource) || (selectionMode && !baseUrl);
+    directoryCopy.hidden = Boolean(project) || !baseUrl;
+    document.getElementById('viewer-location-help').textContent = 'Cliquez sur « Ouvrir un formation » et choisissez le dossier de la formation : le lecteur ouvre son fichier Markdown et charge ses images et documents. Le lecteur peut se trouver dans un autre dossier. Les fichiers restent sur votre poste.';
   }
   updateDirectory(requestedUrl?.href);
-  document.getElementById('viewer-location-help').textContent = isLocal
-    ? (requestedName ? `Sélectionnez « ${requestedName} » dans ce dossier lors de la première ouverture ; le navigateur décide du dossier initial.` : 'Le navigateur ne transmet pas le dossier du fichier sélectionné. Choisissez aussi le dossier qui contient le Markdown pour afficher ses images.')
-    : 'Le navigateur décide du dossier initial. Après une première sélection, son dossier sera réutilisé si cette fonction est disponible.';
-  function selectedBaseUrl(name) {
-    return requestedUrl && name === requestedName ? requestedUrl.href : null;
-  }
   // Icône SVG partagée par tous les boutons « Copier »
   const copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><rect x="8" y="3" width="11" height="14" rx="2"/><path d="M5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>';
   directoryCopy.innerHTML = copyIcon;
   bindCopyButton(directoryCopy, document.getElementById('viewer-directory-feedback'), () => directoryPath,
     'Le chemin du répertoire a été copié dans le presse-papiers.',
     'Sélectionnez le chemin et utilisez Ctrl+C (ou Cmd+C).');
+  const viewerDirectoryUrl = new URL('.', location.href);
+  const viewerPath = viewerDirectoryUrl.protocol === 'file:'
+    ? (viewerDirectoryUrl.hostname ? '\\\\' + viewerDirectoryUrl.hostname : '') + decodeURIComponent(viewerDirectoryUrl.pathname).replace(/^\/(?=[A-Za-z]:)/, '').replaceAll('/', '\\')
+    : viewerDirectoryUrl.href;
+  document.getElementById('viewer-path').textContent = `Répertoire du viewer : ${viewerPath}`;
+  document.getElementById('viewer-copy-path').innerHTML = copyIcon;
+  bindCopyButton(document.getElementById('viewer-copy-path'), document.getElementById('viewer-path-feedback'), () => viewerPath,
+    'Le répertoire du viewer a été copié dans le presse-papiers.',
+    'Sélectionnez le répertoire du viewer affiché et utilisez Ctrl+C (ou Cmd+C).');
   // ── 4. État du lecteur ──────────────────────────────────────────────────────
-  let handle = null;                  // fichier choisi via showOpenFilePicker : « Actualiser » le relit sans redemander
   let busy = false;                   // empêche deux chargements simultanés
   let displayedFilename = '';         // nom du fichier affiché ('' tant que rien n'est chargé)
   const collapsedByFile = new Map();  // sections repliées, mémorisées par fichier entre deux actualisations
   let printClosed = [];               // sections rouvertes le temps d'une impression
-  let selectedMarkdown = '';
-  let imageUrls = [];
+  let resourceUrls = new Map();
   const progressByDocument = new Map();
   let activeProgress = null;
   let trackedChapters = [];
@@ -402,13 +428,36 @@ THE SOFTWARE.
   // Les ancres (#…), les adresses absolues (https:, mailto:…) et les URL //… sont laissées telles quelles.
   function resolveResource(value, env) {
     if (!env.baseUrl || !value || value.startsWith('#') || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value)) return value;
-    return new URL(value, env.baseUrl).href;
+    return new URL(value.replace(/^\//, ''), env.baseUrl).href;
+  }
+  function isProjectResource(value) {
+    return value && !/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(value);
+  }
+  function isOtherTraining(value) {
+    return /^(?:\.\.\/)+.*\.(?:md|markdown|html?)(?:[?#].*)?$/i.test(value);
+  }
+  function trainingMarkdown(value) {
+    return value.replace(/\.html?(?=[?#]|$)/i, '.md');
   }
   // Liens : les ancres internes (#…) restent dans la page ; les autres s'ouvrent dans un nouvel onglet sécurisé.
   parser.renderer.rules.link_open = (tokens, index, options, env, self) => {
     const href = tokens[index].attrGet('href');
-    if (!href.startsWith('#')) {
-      tokens[index].attrSet('href', resolveResource(href, env));
+    if (project && isOtherTraining(href)) {
+      tokens[index].attrSet('data-training-name', decodeName(new URL(trainingMarkdown(href), 'https://project.invalid/')));
+      tokens[index].attrSet('href', '#viewer-open');
+      tokens[index].attrSet('title', 'Choisir le Markdown de cette formation');
+    } else if (project && isProjectResource(href)) {
+      tokens[index].attrSet('data-project-resource', href);
+      tokens[index].attrSet('href', '#viewer-resources');
+      tokens[index].attrSet('title', 'Accéder à la ressource du projet');
+    } else if (!href.startsWith('#')) {
+      let destination = resolveResource(href, env);
+      if (env.baseUrl && isOtherTraining(href)) {
+        const viewer = new URL(viewerUrl);
+        viewer.searchParams.set('md', resolveResource(trainingMarkdown(href), env));
+        destination = viewer.href;
+      }
+      tokens[index].attrSet('href', destination);
       tokens[index].attrSet('target', '_blank');
       tokens[index].attrSet('rel', 'noopener noreferrer');
       tokens[index].attrSet('title', 'Ouvrir dans un nouvel onglet');
@@ -419,8 +468,13 @@ THE SOFTWARE.
   const renderImage = parser.renderer.rules.image;
   parser.renderer.rules.image = (tokens, index, options, env, self) => {
     const src = tokens[index].attrGet('src');
-    if (src && !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(src)) tokens[index].attrSet('data-local-image', src);
-    tokens[index].attrSet('src', resolveResource(src, env));
+    if (project && isProjectResource(src)) {
+      tokens[index].attrSet('data-project-resource', src);
+      // Ne pas demander une image relative au lecteur avant d'avoir lu le fichier du projet.
+      tokens[index].attrs = tokens[index].attrs.filter(([name]) => name !== 'src');
+    } else {
+      tokens[index].attrSet('src', resolveResource(src, env));
+    }
     return renderImage(tokens, index, options, env, self);
   };
   // Tableaux : conteneur défilable, nommé et accessible au clavier (tabindex) pour le défilement horizontal.
@@ -500,8 +554,10 @@ THE SOFTWARE.
     }
     rememberSections();  // avant de remplacer le contenu, pour conserver l'état replié/déplié
     const html = parser.renderer.render(tokens, parser.options, { baseUrl });
-    for (const url of imageUrls) URL.revokeObjectURL(url);
-    imageUrls = [];
+    for (const url of resourceUrls.values()) URL.revokeObjectURL(url);
+    resourceUrls = new Map();
+    resources.hidden = true;
+    resourcesList.replaceChildren();
     content.innerHTML = html;
     addCopyButtons();
     // Le premier h1 du Markdown est déplacé dans l'en-tête ; à défaut, le nom du fichier sert de titre.
@@ -532,62 +588,116 @@ THE SOFTWARE.
     makeSections(collapsedByFile.get(filename) || new Set());
     buildToc();
     setupProgress(filename, baseUrl, title.textContent);
-    // La barre d'outils et l'emplacement ne sont utiles qu'en sélection manuelle.
-    toolbar.hidden = !selectionMode;
-    fileLocation.hidden = toolbar.hidden;
-    folderButton.hidden = !selectionMode || !content.querySelector('img[data-local-image]');
+    toolbar.hidden = fileLocation.hidden = false;
     errorBox.hidden = true;
     errorBox.textContent = '';
     status.textContent = `${filename} — chargé à ${new Date().toLocaleTimeString('fr-FR')}.`;
-    if (imageSource) void loadDirectoryImages();
     revealHash();
   }
-  function imagePath(src) {
-    const path = src.split(/[?#]/, 1)[0].split('/').map(part => decodeURIComponent(part));
-    if (!path.length || path.some(part => !part || part === '.' || part === '..' || /[\\/:]/.test(part))) {
-      throw new Error(`Chemin d’image non accessible dans le dossier sélectionné : ${src}`);
-    }
-    return path;
-  }
-  async function loadDirectoryImages() {
-    if (!imageSource) return;
-    const source = imageSource;
-    const images = [...content.querySelectorAll('img[data-local-image]')];
-    const urls = [];
-    let keepUrls = false;
-    try {
-      for (const image of images) {
-        const parts = imagePath(image.dataset.localImage);
-        let file;
-        if (source.files) {
-          file = source.files.get(parts.join('/'));
-          if (!file) throw new Error(`Image introuvable : ${parts.join('/')}`);
-        } else {
-          let folder = source.handle;
-          for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
-          file = await (await folder.getFileHandle(parts.at(-1))).getFile();
-        }
-        if (imageSource !== source || !content.contains(image)) return;
-        const url = URL.createObjectURL(file);
-        urls.push(url);
-        image.src = url;
+  function resourcePath(value) {
+    const parts = [];
+    for (const encoded of value.split(/[?#]/, 1)[0].replaceAll('\\', '/').split('/')) {
+      const part = decodeURIComponent(encoded);
+      if (!part || part === '.') continue;
+      if (part === '..') {
+        if (!parts.length) throw new Error(`Ressource hors du projet : ${value}`);
+        parts.pop();
+      } else {
+        if (/[\\/:\u0000-\u001f]/.test(part)) throw new Error(`Chemin de ressource invalide : ${value}`);
+        parts.push(part);
       }
-      if (imageSource !== source) return;
-      for (const url of imageUrls) URL.revokeObjectURL(url);
-      imageUrls = urls;
-      keepUrls = true;
-      errorBox.hidden = true;
-      errorBox.textContent = '';
-      status.textContent = `${images.length} images chargées depuis le dossier sélectionné.`;
-    } catch (error) {
-      errorBox.textContent = `Impossible de charger les images : ${error.message}. Vérifiez les chemins dans le Markdown et le dossier sélectionné.`;
-      errorBox.hidden = false;
-      status.textContent = 'Certaines images sont introuvables.';
-      imageUrls.push(...urls);
-      keepUrls = true;
-    } finally {
-      if (!keepUrls) for (const url of urls) URL.revokeObjectURL(url);
     }
+    return parts.join('/');
+  }
+  async function projectEntry(path) {
+    if (project.files) {
+      const file = project.files.get(path);
+      if (file) return { kind: 'file', getFile: async () => file };
+      if (!path || [...project.files.keys()].some(name => name.startsWith(path + '/'))) return { kind: 'directory' };
+      throw new Error(`Ressource introuvable : ${path}`);
+    }
+    const parts = path ? path.split('/') : [];
+    let folder = project.handle;
+    for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+    if (!parts.length) return folder;
+    try { return await folder.getFileHandle(parts.at(-1)); }
+    catch (error) {
+      if (error.name !== 'TypeMismatchError') throw error;
+      return folder.getDirectoryHandle(parts.at(-1));
+    }
+  }
+  function fileUrl(path, file) {
+    if (!resourceUrls.has(path)) resourceUrls.set(path, URL.createObjectURL(file));
+    return resourceUrls.get(path);
+  }
+  function setFileLink(link, path, file) {
+    link.href = fileUrl(path, file);
+    link.download = file.name;
+    link.title = `Télécharger ${file.name}`;
+  }
+  function reportResourceErrors(errors) {
+    if (!errors.length) return;
+    errorBox.textContent = `Ressources non chargées : ${errors.join(' ; ')}. Vérifiez les chemins depuis la racine du projet. Les autres ressources restent disponibles.`;
+    errorBox.hidden = false;
+    status.textContent = 'Certaines ressources du projet ne sont pas accessibles.';
+  }
+  async function loadProjectResources() {
+    const errors = [];
+    for (const element of content.querySelectorAll('[data-project-resource]')) {
+      const value = element.dataset.projectResource;
+      try {
+        const path = resourcePath(value);
+        const entry = await projectEntry(path);
+        if (element instanceof HTMLImageElement) {
+          if (entry.kind !== 'file') throw new Error('Une image doit désigner un fichier');
+          element.src = fileUrl(path, await entry.getFile());
+        } else if (entry.kind === 'directory') {
+          element.dataset.projectDirectory = path;
+          element.title = 'Afficher les fichiers de ce dossier';
+        } else {
+          setFileLink(element, path, await entry.getFile());
+        }
+      } catch (error) {
+        element.dataset.resourceError = `${value} : ${error.message}`;
+        element.setAttribute('aria-invalid', 'true');
+        errors.push(element.dataset.resourceError);
+      }
+    }
+    status.textContent = `${displayedFilename} — ressources du projet chargées.`;
+    reportResourceErrors(errors);
+  }
+  async function showProjectDirectory(path) {
+    const entry = await projectEntry(path);
+    const files = [];
+    async function collect(folder, prefix) {
+      for await (const child of folder.values()) {
+        const name = prefix + child.name;
+        if (child.kind === 'directory') await collect(child, name + '/');
+        else files.push([name, child]);
+      }
+    }
+    if (project.files) {
+      for (const [name, file] of project.files) {
+        if (!path || name.startsWith(path + '/')) files.push([name, { getFile: async () => file }]);
+      }
+    } else {
+      await collect(entry, path ? path + '/' : '');
+    }
+    const list = document.createDocumentFragment();
+    for (const [name, handle] of files.sort(([a], [b]) => a.localeCompare(b))) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.textContent = path ? name.slice(path.length + 1) : name;
+      setFileLink(link, name, await handle.getFile());
+      item.append(link);
+      list.append(item);
+    }
+    resourcesTitle.textContent = `Ressources : ${project.name}/${path}`;
+    resourcesList.replaceChildren(list);
+    resources.hidden = false;
+    status.textContent = `${files.length} fichiers disponibles dans ce dossier.`;
+    resources.focus();
+    resources.scrollIntoView();
   }
   // Retient les sections repliées du document affiché, pour les restaurer après « Actualiser ».
   function rememberSections() {
@@ -738,6 +848,7 @@ THE SOFTWARE.
     console.warn('Le suivi du lab ne peut pas être enregistré ou restauré.', error);
   }
   function getProgressState(filename, baseUrl, title) {
+    // L'autorisation du dossier ne doit pas changer l'identité du Markdown déjà ouvert.
     const identity = baseUrl || `${location.href.split(/[?#]/)[0]}#${filename}\u001f${title}`;
     const key = `mark-et-viewer:progress:v1:${identity}`;
     if (progressByDocument.has(key)) return progressByDocument.get(key);
@@ -988,7 +1099,7 @@ THE SOFTWARE.
   async function run(action) {
     if (busy) return;
     busy = true;
-    openButton.disabled = reloadButton.disabled = folderButton.disabled = true;
+    openButton.disabled = reloadButton.disabled = true;
     try { await action(); }
     catch (error) {
       if (error.name === 'AbortError') {
@@ -1003,118 +1114,189 @@ THE SOFTWARE.
       }
     } finally {
       busy = false;
-      openButton.disabled = reloadButton.disabled = folderButton.disabled = false;
+      openButton.disabled = reloadButton.disabled = false;
     }
   }
   // Lecture automatique du fichier indiqué par ?md=. Elle ne fonctionne qu'en HTTP : en file://, le navigateur
-  // bloque fetch(), et l'utilisateur est alors invité à sélectionner ce fichier lui-même.
+  // bloque fetch(), et l'utilisateur est alors invité à sélectionner le dossier de la formation.
   async function loadUrl() {
     if (sourceError) throw sourceError;
+    if (isLocal) throw new Error(`Utilisez « Ouvrir un formation » pour choisir le dossier contenant « ${requestedName} ». Le navigateur interdit la lecture automatique d’un dossier local.`);
     status.textContent = 'Lecture du Markdown…';
-    let response;
-    try { response = await fetch(requestedUrl, { cache: 'no-store' }); }
-    catch (error) {
-      if (isLocal) throw new Error(`Le navigateur bloque la lecture automatique en ouverture par double-clic. Sélectionnez « ${requestedName} » avec « Ouvrir le fichier Lab », ou ouvrez cette page via un serveur local pour le charger automatiquement.`);
-      throw error;
-    }
-    if (!response.ok) throw new Error(`HTTP ${response.status} : ${requestedName}. Vérifiez le paramètre ?md= de l’adresse (chemin relatif au lecteur), ou utilisez « Ouvrir le fichier Lab ».`);
+    const response = await fetch(requestedUrl, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status} : ${requestedName}. Vérifiez le paramètre ?md= de l’adresse, ou utilisez « Ouvrir un formation ».`);
+    const markdown = await response.text();
+    const previousProject = project;
+    project = null;
+    try { render(markdown, requestedName, response.url); }
+    catch (error) { project = previousProject; throw error; }
     selectionMode = false;
-    render(await response.text(), requestedName, requestedUrl.href);
   }
-  // Sélection manuelle. Edge et Chrome : showOpenFilePicker, qui conserve un accès au fichier (handle) pour
-  // « Actualiser ». Les autres navigateurs : le champ <input type="file"> masqué, géré par l'écouteur « change » plus bas.
-  async function chooseFile() {
-    if (typeof window.showOpenFilePicker === 'function') {
-      const [chosen] = await window.showOpenFilePicker({
-        ...(handle ? { startIn: handle } : {}),
-        multiple: false,
-        types: [{ description: 'Document Markdown', accept: { 'text/markdown': ['.md', '.markdown'] } }]
-      });
-      const file = await chosen.getFile();
-      const markdown = await file.text();
-      const previousSource = imageSource;
-      imageSource = null;
-      selectionMode = true;
-      try { render(markdown, file.name, selectedBaseUrl(file.name)); }
-      catch (error) { imageSource = previousSource; throw error; }
-      selectedMarkdown = markdown;
-      handle = chosen;
+  // Liste les fichiers Markdown situés à la racine du dossier choisi.
+  async function rootMarkdowns(source) {
+    const names = source.files ? [...source.files.keys()].filter(name => !name.includes('/')) : [];
+    if (source.handle) for await (const [name, entry] of source.handle.entries()) if (entry.kind === 'file') names.push(name);
+    return names.filter(name => /\.(?:md|markdown)$/i.test(name)).sort((first, second) => first.localeCompare(second));
+  }
+  // Un seul geste : le dossier de la formation donne son Markdown et toutes ses ressources.
+  async function openFolder(source, expectedName = '') {
+    const names = await rootMarkdowns(source);
+    if (!names.length) throw new Error(`Le dossier « ${source.name} » ne contient aucun fichier Markdown (.md) à sa racine.`);
+    let name = expectedName;
+    if (name) {
+      if (!names.includes(name)) throw new Error(`Le dossier « ${source.name} » ne contient pas « ${name} » à sa racine. Choisissez le dossier de cette formation.`);
     } else {
-      input.value = '';
-      input.click();
+      name = names.find(item => item.toLowerCase().replace(/\.(?:md|markdown)$/, '') === source.name.toLowerCase()) || names[0];
     }
+    await openProject({ ...source, markdownName: name });
+    if (!expectedName && names.length > 1) status.textContent = `« ${name} » est ouvert (${names.length} fichiers Markdown dans ce dossier).`;
   }
-  // ── 12. Événements ───────────────────────────────────────────────────────────
-  openButton.addEventListener('click', () => run(chooseFile));
-  input.addEventListener('change', () => {
-    const file = input.files[0];
-    if (!file) return;
-    run(async () => {
-      const markdown = await file.text();
-      const previousSource = imageSource;
-      imageSource = null;
-      selectionMode = true;
-      try { render(markdown, file.name, selectedBaseUrl(file.name)); }
-      catch (error) { imageSource = previousSource; throw error; }
-      selectedMarkdown = markdown;
-      handle = null;
-      status.textContent += ' Après modification, « Actualiser » vous demandera de sélectionner à nouveau le fichier.';
-    });
-  });
-  async function chooseImageFolder() {
-    if (!displayedFilename) throw new Error('Ouvrez d’abord un fichier Markdown.');
+  async function chooseTraining(expectedName = '') {
+    folderInput.dataset.expectedName = expectedName;
+    trainingHint.hidden = !expectedName;
+    trainingHint.textContent = expectedName ? `Sélectionnez le dossier de l’autre formation (il contient « ${expectedName} »).` : '';
     if (typeof window.showDirectoryPicker === 'function') {
-      const folder = await window.showDirectoryPicker({ mode: 'read' });
-      let markdown;
-      try { markdown = await (await folder.getFileHandle(displayedFilename)).getFile(); }
-      catch (error) {
-        if (error.name !== 'NotFoundError') throw error;
-        throw new Error(`Choisissez le dossier contenant « ${displayedFilename} » et son dossier Images.`);
-      }
-      if (await markdown.text() !== selectedMarkdown) throw new Error(`Le fichier « ${displayedFilename} » de ce dossier ne correspond pas au Markdown affiché.`);
-      imageSource = { handle: folder, name: folder.name };
-      updateDirectory(selectedBaseUrl(displayedFilename));
-      await loadDirectoryImages();
+      const handle = await window.showDirectoryPicker({ mode: 'read', ...(project?.handle ? { startIn: project.handle } : {}) });
+      await openFolder({ handle, name: handle.name }, expectedName);
     } else {
       folderInput.value = '';
       folderInput.click();
     }
   }
-  folderButton.addEventListener('click', () => run(chooseImageFolder));
+  async function openProject(source) {
+    const name = source.markdownName;
+    let file;
+    if (source.files) file = source.files.get(name);
+    else {
+      try { file = await (await source.handle.getFileHandle(name)).getFile(); }
+      catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
+    }
+    if (!file) throw new Error(`Sélectionnez le dossier contenant « ${name} » à sa racine et ses ressources.`);
+    const markdown = await file.text();
+    const previousProject = project;
+    project = source;
+    try { render(markdown, file.name); }
+    catch (error) { project = previousProject; throw error; }
+    selectionMode = true;
+    trainingHint.hidden = true;
+    await loadProjectResources();
+  }  // ── 12. Événements ───────────────────────────────────────────────────────────
+  // Glisser-déposer : un dossier, ou un .md déposé avec ses dossiers (Images, Docs…). Les entrées sont lues avant tout await.
+  async function readEntry(entry, prefix, out) {
+    if (entry.isFile) {
+      out.set(prefix + entry.name, await new Promise((resolve, reject) => entry.file(resolve, reject)));
+      return;
+    }
+    const reader = entry.createReader();
+    let batch;
+    do {
+      batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      for (const child of batch) await readEntry(child, prefix + entry.name + '/', out);
+    } while (batch.length);
+  }
+  async function readHandle(handle, prefix, out) {
+    if (handle.kind === 'file') {
+      out.set(prefix + handle.name, await handle.getFile());
+      return;
+    }
+    for await (const child of handle.values()) await readHandle(child, prefix + handle.name + '/', out);
+  }
+  // Les handles évitent la limitation de l'API des entrées sur file:// ; les entrées servent de repli.
+  async function openDroppedHandles(handles) {
+    const files = new Map();
+    if (handles.length === 1 && handles[0].kind === 'directory') {
+      await openFolder({ handle: handles[0], name: handles[0].name });
+      return;
+    }
+    for (const handle of handles) await readHandle(handle, '', files);
+    const md = handles.find(handle => handle.kind === 'file' && /\.(?:md|markdown)$/i.test(handle.name));
+    await openFolder({ files, name: md ? md.name.replace(/\.(?:md|markdown)$/i, '') : 'Dépôt' });
+    if (files.size === 1) status.textContent = 'Seul le fichier Markdown a été déposé : déposez aussi ses dossiers Images, Docs… pour afficher les images.';
+  }
+  async function openDropped(entries) {
+    const files = new Map();
+    let name;
+    if (entries.length === 1 && entries[0].isDirectory) {
+      name = entries[0].name;
+      const reader = entries[0].createReader();
+      let batch;
+      do {
+        batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        for (const child of batch) await readEntry(child, '', files);
+      } while (batch.length);
+    } else {
+      for (const entry of entries) await readEntry(entry, '', files);
+      const md = entries.find(entry => entry.isFile && /\.(?:md|markdown)$/i.test(entry.name));
+      name = md ? md.name.replace(/\.(?:md|markdown)$/i, '') : 'Dépôt';
+    }
+    await openFolder({ files, name });
+    if (files.size === 1) status.textContent = 'Seul le fichier Markdown a été déposé : déposez aussi ses dossiers Images, Docs… pour afficher les images.';
+  }
+  document.addEventListener('dragover', event => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    document.body.classList.add('dragging');
+  });
+  document.addEventListener('dragleave', event => {
+    if (!event.relatedTarget) document.body.classList.remove('dragging');
+  });
+  document.addEventListener('drop', event => {
+    document.body.classList.remove('dragging');
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    const items = [...event.dataTransfer.items].filter(item => item.kind === 'file');
+    const entries = items.map(item => item.webkitGetAsEntry?.()).filter(Boolean);
+    const handlePromises = items.map(item => item.getAsFileSystemHandle?.());
+    run(async () => {
+      const handles = (await Promise.all(handlePromises.map(promise => promise ?? null).map(promise => Promise.resolve(promise).catch(() => null)))).filter(Boolean);
+      if (handles.length === items.length && handles.length) await openDroppedHandles(handles);
+      else if (entries.length) await openDropped(entries);
+    });
+  });
+  openButton.addEventListener('click', () => run(() => chooseTraining()));
   folderInput.addEventListener('change', () => {
     if (!folderInput.files.length) return;
     run(async () => {
       const files = new Map([...folderInput.files].map(file =>
         [file.webkitRelativePath.split('/').slice(1).join('/'), file]));
-      const markdown = files.get(displayedFilename);
-      if (!markdown || await markdown.text() !== selectedMarkdown) {
-        throw new Error(`Choisissez le dossier contenant le Markdown affiché « ${displayedFilename} » et ses images.`);
-      }
-      imageSource = { files, name: folderInput.files[0].webkitRelativePath.split('/')[0] };
-      updateDirectory(selectedBaseUrl(displayedFilename));
-      await loadDirectoryImages();
+      await openFolder({ files, name: folderInput.files[0].webkitRelativePath.split('/')[0] }, folderInput.dataset.expectedName);
     });
   });
-  // « Actualiser » : relit le fichier choisi si son handle est connu, sinon redemande une sélection
-  // (file://, sélection via <input>, ou absence de ?md=). Sinon, relit le fichier ?md= en HTTP.
+  // Le handle de dossier relit les fichiers modifiés ; la sélection de secours fournit seulement des instantanés.
   reloadButton.addEventListener('click', () => run(async () => {
-    if (handle) {
-      const file = await handle.getFile();
-      const markdown = await file.text();
-      render(markdown, file.name, selectedBaseUrl(file.name));
-      selectedMarkdown = markdown;
-    } else if (selectionMode || isLocal || requestedSource === null) {
-      await chooseFile();
+    if (project?.handle) {
+      await openProject({ handle: project.handle, name: project.name, markdownName: project.markdownName });
+    } else if (project || selectionMode || isLocal || requestedSource === null) {
+      await chooseTraining(project?.markdownName || '');
     } else {
       await loadUrl();
     }
   }));
+  content.addEventListener('click', event => {
+    const training = event.target.closest('a[data-training-name]');
+    if (training) {
+      event.preventDefault();
+      run(() => chooseTraining(training.dataset.trainingName));
+      return;
+    }
+    const link = event.target.closest('a[data-project-resource]');
+    if (!link) return;
+    if (link.dataset.resourceError) {
+      event.preventDefault();
+      reportResourceErrors([link.dataset.resourceError]);
+    } else if (link.hasAttribute('data-project-directory')) {
+      event.preventDefault();
+      run(() => showProjectDirectory(link.dataset.projectDirectory));
+    }
+  });
   // Image introuvable : l'événement « error » ne remonte pas, d'où l'écoute en phase de capture (dernier argument true).
   content.addEventListener('error', event => {
     if (event.target instanceof HTMLImageElement) {
-      errorBox.textContent = imageSource
+      errorBox.textContent = project
         ? `Une image du Markdown ne peut pas être affichée : ${event.target.alt}. Vérifiez son fichier et son format.`
-        : 'Une image du Markdown est introuvable. Si vous avez sélectionné le Markdown manuellement, cliquez sur « Choisir le dossier des images » et sélectionnez le dossier contenant le Markdown et ses images.';
+        : 'Une image du Markdown est introuvable. Vérifiez son chemin ou utilisez « Ouvrir un formation » et choisissez le dossier de la formation.';
       errorBox.hidden = false;
     }
   }, true);
@@ -1134,12 +1316,12 @@ THE SOFTWARE.
     printClosed = [];
   });
   // ── 13. Démarrage ────────────────────────────────────────────────────────────
-  // Avec ?md= : tentative de lecture automatique. Sans paramètre : invitation à sélectionner un fichier.
+  // Avec ?md= : tentative de lecture automatique. Sans paramètre : sélection du Markdown de la formation.
   if (requestedSource !== null) {
     run(loadUrl);
   } else {
-    titleSlot.querySelector('h1').textContent = 'Ouvrir le document Markdown';
-    content.querySelector('.empty').textContent = 'Aucun fichier indiqué. Sélectionnez un Markdown avec « Ouvrir le fichier Lab », ou ajoutez ?md=chemin/du-lab.md à l’adresse de cette page.';
+    titleSlot.querySelector('h1').textContent = 'Ouvrir une formation Markdown';
+    content.querySelector('.empty').textContent = 'Cliquez sur « Ouvrir un formation » et choisissez le dossier de la formation : son fichier Markdown s’ouvre avec ses images et documents. Le viewer peut se trouver ailleurs.';
     toolbar.hidden = fileLocation.hidden = false;
   }
 })();
