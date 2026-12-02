@@ -10,10 +10,10 @@
   Modes d'ouverture
     - Page servie en HTTP (Live Preview, python -m http.server…) : le Markdown indiqué par ?md= est chargé automatiquement.
     - Double-clic ou raccourci (file://) : le navigateur interdit cette lecture. L'utilisateur choisit le fichier avec
-      « Ouvrir le fichier Lab » ; le lecteur lui indique quel fichier choisir et dans quel dossier.
+      « Ouvrir le fichier Lab ». Si son chemin n'est pas indiqué par ?md=, il choisit aussi le dossier du Markdown
+      avec « Choisir le dossier des images » pour autoriser la lecture des images relatives (Images/…).
     - Sans ?md= : aucune lecture automatique, seule la sélection manuelle est proposée.
-      Les deux labs du dépôt sont reconnus par leur nom pour retrouver leur dossier depuis la racine.
-      Pour un autre Markdown dans un sous-dossier, indiquez son chemin avec ?md=.
+      Le choix de dossier fonctionne pour tout lab sans liste de noms de fichiers prédéfinis.
 
   Contenu pris en charge
     - Front matter YAML optionnel (description, difficulty, duration), affiché dans l'en-tête.
@@ -188,6 +188,7 @@ tbody tr:nth-child(even){background:#fafbfe}
 <div id="viewer-toolbar" class="toolbar" aria-label="Commandes du lecteur" hidden>
 <button id="viewer-open" type="button" aria-describedby="viewer-location">Ouvrir le fichier Lab</button>
 <button id="viewer-reload" type="button">Actualiser l’affichage</button>
+<button id="viewer-images-folder" type="button" hidden>Choisir le dossier des images</button>
 </div>
 <div id="viewer-location" class="file-location" hidden>
 <div class="directory-row">
@@ -199,6 +200,7 @@ tbody tr:nth-child(even){background:#fafbfe}
 </div>
 <!-- Sélecteur de fichier de secours, pour les navigateurs sans showOpenFilePicker (Firefox, Safari) -->
 <input id="viewer-file" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden aria-label="Choisir un fichier Markdown">
+<input id="viewer-folder" type="file" webkitdirectory multiple hidden aria-label="Choisir le dossier du Markdown et des images">
 <!-- Messages annoncés aux lecteurs d'écran (chargement, copie…) -->
 <p id="viewer-status" class="sr-only" role="status" aria-live="polite"></p>
 </div>
@@ -317,7 +319,9 @@ THE SOFTWARE.
   const errorBox = document.getElementById('viewer-error');
   const openButton = document.getElementById('viewer-open');
   const reloadButton = document.getElementById('viewer-reload');
+  const folderButton = document.getElementById('viewer-images-folder');
   const input = document.getElementById('viewer-file');
+  const folderInput = document.getElementById('viewer-folder');
   const toc = document.getElementById('viewer-toc');
   const tocLinks = document.getElementById('viewer-toc-links');
   const tocMinimize = document.getElementById('viewer-toc-minimize');
@@ -338,6 +342,9 @@ THE SOFTWARE.
   // Sert à guider la sélection manuelle : dossier et nom du fichier à choisir, et chemin copiable.
   const isLocal = location.protocol === 'file:';
   const requestedName = requestedUrl ? decodeName(requestedUrl) : '';
+  const directoryCopy = document.getElementById('viewer-copy-directory');
+  let selectionMode = false;          // true si le document affiché vient d'une sélection manuelle
+  let imageSource = null;
   function decodeName(url) {
     const name = url.pathname.split('/').pop();
     try { return decodeURIComponent(name); } catch { return name; }
@@ -350,37 +357,32 @@ THE SOFTWARE.
     directoryPath = isLocal
       ? (directoryUrl.hostname ? '\\\\' + directoryUrl.hostname : '') + decodeURIComponent(directoryUrl.pathname).replace(/^\/(?=[A-Za-z]:)/, '').replaceAll('/', '\\')
       : directoryUrl.href;
-    document.getElementById('viewer-directory').textContent = (isLocal ? (baseUrl ? 'Dossier du Markdown : ' : 'Dossier du HTML : ') : 'Adresse du dossier : ') + directoryPath;
+    document.getElementById('viewer-directory').textContent = imageSource
+      ? `Dossier autorisé pour les images : ${imageSource.name}`
+      : (isLocal ? (baseUrl ? 'Dossier du Markdown : ' : 'Dossier du lecteur (pas du Markdown) : ') : 'Adresse du dossier : ') + directoryPath;
+    directoryCopy.hidden = Boolean(imageSource) || (selectionMode && !baseUrl);
   }
   updateDirectory(requestedUrl?.href);
   document.getElementById('viewer-location-help').textContent = isLocal
-    ? (requestedName ? `Sélectionnez « ${requestedName} » dans ce dossier lors de la première ouverture ; le navigateur décide du dossier initial.` : 'À sélectionner lors de la première ouverture ; le navigateur décide du dossier initial.')
+    ? (requestedName ? `Sélectionnez « ${requestedName} » dans ce dossier lors de la première ouverture ; le navigateur décide du dossier initial.` : 'Le navigateur ne transmet pas le dossier du fichier sélectionné. Choisissez aussi le dossier qui contient le Markdown pour afficher ses images.')
     : 'Le navigateur décide du dossier initial. Après une première sélection, son dossier sera réutilisé si cette fonction est disponible.';
-  // Le navigateur ne fournit pas le chemin d'un fichier choisi. Les labs connus restent localisables
-  // depuis ce lecteur à la racine du dépôt ; un chemin explicite via ?md= reste prioritaire.
-  const labPaths = new Map([
-    ['agent-connaissances-outils-rubriques.md', 'lab-mcs-agent-knowledge-tools/agent-connaissances-outils-rubriques.md'],
-    ['mcs-github-harness.md', 'lab-mcs-githubharness/mcs-github-harness.md']
-  ]);
   function selectedBaseUrl(name) {
-    if (requestedUrl && name === requestedName) return requestedUrl.href;
-    const path = labPaths.get(name);
-    return path ? new URL(path, location.href).href : null;
+    return requestedUrl && name === requestedName ? requestedUrl.href : null;
   }
   // Icône SVG partagée par tous les boutons « Copier »
   const copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><rect x="8" y="3" width="11" height="14" rx="2"/><path d="M5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>';
-  const directoryCopy = document.getElementById('viewer-copy-directory');
   directoryCopy.innerHTML = copyIcon;
   bindCopyButton(directoryCopy, document.getElementById('viewer-directory-feedback'), () => directoryPath,
     'Le chemin du répertoire a été copié dans le presse-papiers.',
     'Sélectionnez le chemin et utilisez Ctrl+C (ou Cmd+C).');
   // ── 4. État du lecteur ──────────────────────────────────────────────────────
   let handle = null;                  // fichier choisi via showOpenFilePicker : « Actualiser » le relit sans redemander
-  let selectionMode = false;          // true si le document affiché vient d'une sélection manuelle
   let busy = false;                   // empêche deux chargements simultanés
   let displayedFilename = '';         // nom du fichier affiché ('' tant que rien n'est chargé)
   const collapsedByFile = new Map();  // sections repliées, mémorisées par fichier entre deux actualisations
   let printClosed = [];               // sections rouvertes le temps d'une impression
+  let selectedMarkdown = '';
+  let imageUrls = [];
   const progressByDocument = new Map();
   let activeProgress = null;
   let trackedChapters = [];
@@ -416,7 +418,9 @@ THE SOFTWARE.
   // Images : chemin résolu par rapport au .md, puis rendu standard de markdown-it.
   const renderImage = parser.renderer.rules.image;
   parser.renderer.rules.image = (tokens, index, options, env, self) => {
-    tokens[index].attrSet('src', resolveResource(tokens[index].attrGet('src'), env));
+    const src = tokens[index].attrGet('src');
+    if (src && !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(src)) tokens[index].attrSet('data-local-image', src);
+    tokens[index].attrSet('src', resolveResource(src, env));
     return renderImage(tokens, index, options, env, self);
   };
   // Tableaux : conteneur défilable, nommé et accessible au clavier (tabindex) pour le défilement horizontal.
@@ -495,7 +499,10 @@ THE SOFTWARE.
       }
     }
     rememberSections();  // avant de remplacer le contenu, pour conserver l'état replié/déplié
-    content.innerHTML = parser.renderer.render(tokens, parser.options, { baseUrl });
+    const html = parser.renderer.render(tokens, parser.options, { baseUrl });
+    for (const url of imageUrls) URL.revokeObjectURL(url);
+    imageUrls = [];
+    content.innerHTML = html;
     addCopyButtons();
     // Le premier h1 du Markdown est déplacé dans l'en-tête ; à défaut, le nom du fichier sert de titre.
     const heading = content.querySelector('h1');
@@ -528,10 +535,59 @@ THE SOFTWARE.
     // La barre d'outils et l'emplacement ne sont utiles qu'en sélection manuelle.
     toolbar.hidden = !selectionMode;
     fileLocation.hidden = toolbar.hidden;
+    folderButton.hidden = !selectionMode || !content.querySelector('img[data-local-image]');
     errorBox.hidden = true;
     errorBox.textContent = '';
     status.textContent = `${filename} — chargé à ${new Date().toLocaleTimeString('fr-FR')}.`;
+    if (imageSource) void loadDirectoryImages();
     revealHash();
+  }
+  function imagePath(src) {
+    const path = src.split(/[?#]/, 1)[0].split('/').map(part => decodeURIComponent(part));
+    if (!path.length || path.some(part => !part || part === '.' || part === '..' || /[\\/:]/.test(part))) {
+      throw new Error(`Chemin d’image non accessible dans le dossier sélectionné : ${src}`);
+    }
+    return path;
+  }
+  async function loadDirectoryImages() {
+    if (!imageSource) return;
+    const source = imageSource;
+    const images = [...content.querySelectorAll('img[data-local-image]')];
+    const urls = [];
+    let keepUrls = false;
+    try {
+      for (const image of images) {
+        const parts = imagePath(image.dataset.localImage);
+        let file;
+        if (source.files) {
+          file = source.files.get(parts.join('/'));
+          if (!file) throw new Error(`Image introuvable : ${parts.join('/')}`);
+        } else {
+          let folder = source.handle;
+          for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+          file = await (await folder.getFileHandle(parts.at(-1))).getFile();
+        }
+        if (imageSource !== source || !content.contains(image)) return;
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        image.src = url;
+      }
+      if (imageSource !== source) return;
+      for (const url of imageUrls) URL.revokeObjectURL(url);
+      imageUrls = urls;
+      keepUrls = true;
+      errorBox.hidden = true;
+      errorBox.textContent = '';
+      status.textContent = `${images.length} images chargées depuis le dossier sélectionné.`;
+    } catch (error) {
+      errorBox.textContent = `Impossible de charger les images : ${error.message}. Vérifiez les chemins dans le Markdown et le dossier sélectionné.`;
+      errorBox.hidden = false;
+      status.textContent = 'Certaines images sont introuvables.';
+      imageUrls.push(...urls);
+      keepUrls = true;
+    } finally {
+      if (!keepUrls) for (const url of urls) URL.revokeObjectURL(url);
+    }
   }
   // Retient les sections repliées du document affiché, pour les restaurer après « Actualiser ».
   function rememberSections() {
@@ -932,7 +988,7 @@ THE SOFTWARE.
   async function run(action) {
     if (busy) return;
     busy = true;
-    openButton.disabled = reloadButton.disabled = true;
+    openButton.disabled = reloadButton.disabled = folderButton.disabled = true;
     try { await action(); }
     catch (error) {
       if (error.name === 'AbortError') {
@@ -947,7 +1003,7 @@ THE SOFTWARE.
       }
     } finally {
       busy = false;
-      openButton.disabled = reloadButton.disabled = false;
+      openButton.disabled = reloadButton.disabled = folderButton.disabled = false;
     }
   }
   // Lecture automatique du fichier indiqué par ?md=. Elle ne fonctionne qu'en HTTP : en file://, le navigateur
@@ -975,8 +1031,13 @@ THE SOFTWARE.
         types: [{ description: 'Document Markdown', accept: { 'text/markdown': ['.md', '.markdown'] } }]
       });
       const file = await chosen.getFile();
+      const markdown = await file.text();
+      const previousSource = imageSource;
+      imageSource = null;
       selectionMode = true;
-      render(await file.text(), file.name, selectedBaseUrl(file.name));
+      try { render(markdown, file.name, selectedBaseUrl(file.name)); }
+      catch (error) { imageSource = previousSource; throw error; }
+      selectedMarkdown = markdown;
       handle = chosen;
     } else {
       input.value = '';
@@ -989,10 +1050,49 @@ THE SOFTWARE.
     const file = input.files[0];
     if (!file) return;
     run(async () => {
+      const markdown = await file.text();
+      const previousSource = imageSource;
+      imageSource = null;
       selectionMode = true;
-      render(await file.text(), file.name, selectedBaseUrl(file.name));
+      try { render(markdown, file.name, selectedBaseUrl(file.name)); }
+      catch (error) { imageSource = previousSource; throw error; }
+      selectedMarkdown = markdown;
       handle = null;
       status.textContent += ' Après modification, « Actualiser » vous demandera de sélectionner à nouveau le fichier.';
+    });
+  });
+  async function chooseImageFolder() {
+    if (!displayedFilename) throw new Error('Ouvrez d’abord un fichier Markdown.');
+    if (typeof window.showDirectoryPicker === 'function') {
+      const folder = await window.showDirectoryPicker({ mode: 'read' });
+      let markdown;
+      try { markdown = await (await folder.getFileHandle(displayedFilename)).getFile(); }
+      catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+        throw new Error(`Choisissez le dossier contenant « ${displayedFilename} » et son dossier Images.`);
+      }
+      if (await markdown.text() !== selectedMarkdown) throw new Error(`Le fichier « ${displayedFilename} » de ce dossier ne correspond pas au Markdown affiché.`);
+      imageSource = { handle: folder, name: folder.name };
+      updateDirectory(selectedBaseUrl(displayedFilename));
+      await loadDirectoryImages();
+    } else {
+      folderInput.value = '';
+      folderInput.click();
+    }
+  }
+  folderButton.addEventListener('click', () => run(chooseImageFolder));
+  folderInput.addEventListener('change', () => {
+    if (!folderInput.files.length) return;
+    run(async () => {
+      const files = new Map([...folderInput.files].map(file =>
+        [file.webkitRelativePath.split('/').slice(1).join('/'), file]));
+      const markdown = files.get(displayedFilename);
+      if (!markdown || await markdown.text() !== selectedMarkdown) {
+        throw new Error(`Choisissez le dossier contenant le Markdown affiché « ${displayedFilename} » et ses images.`);
+      }
+      imageSource = { files, name: folderInput.files[0].webkitRelativePath.split('/')[0] };
+      updateDirectory(selectedBaseUrl(displayedFilename));
+      await loadDirectoryImages();
     });
   });
   // « Actualiser » : relit le fichier choisi si son handle est connu, sinon redemande une sélection
@@ -1000,7 +1100,9 @@ THE SOFTWARE.
   reloadButton.addEventListener('click', () => run(async () => {
     if (handle) {
       const file = await handle.getFile();
-      render(await file.text(), file.name, selectedBaseUrl(file.name));
+      const markdown = await file.text();
+      render(markdown, file.name, selectedBaseUrl(file.name));
+      selectedMarkdown = markdown;
     } else if (selectionMode || isLocal || requestedSource === null) {
       await chooseFile();
     } else {
@@ -1010,7 +1112,9 @@ THE SOFTWARE.
   // Image introuvable : l'événement « error » ne remonte pas, d'où l'écoute en phase de capture (dernier argument true).
   content.addEventListener('error', event => {
     if (event.target instanceof HTMLImageElement) {
-      errorBox.textContent = 'Une image du Markdown est introuvable. Vérifiez son chemin et conservez le dossier Images à côté du Markdown. Pour un autre lab dans un sous-dossier, indiquez le chemin du Markdown avec ?md= dans l’adresse du lecteur.';
+      errorBox.textContent = imageSource
+        ? `Une image du Markdown ne peut pas être affichée : ${event.target.alt}. Vérifiez son fichier et son format.`
+        : 'Une image du Markdown est introuvable. Si vous avez sélectionné le Markdown manuellement, cliquez sur « Choisir le dossier des images » et sélectionnez le dossier contenant le Markdown et ses images.';
       errorBox.hidden = false;
     }
   }, true);
