@@ -20,6 +20,8 @@
     - Encadrés GitHub (> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]).
     - Ancres <a id="…"></a> placées juste avant un titre, pour les liens internes (#…).
     - Chemins relatifs (images, liens) résolus par rapport au fichier .md.
+    - Suivi local des étapes numérotées et validation indépendante des chapitres de manipulation.
+      Les sections « Instructions pas à pas » sont privilégiées ; à défaut, les sections h2 avec des listes numérotées.
     - Le HTML brut n'est pas interprété : il est affiché comme du texte (protection contre l'injection de script).
 
   Organisation : styles CSS → structure HTML → bibliothèques tierces (ne pas modifier) → script du lecteur.
@@ -34,21 +36,33 @@
 <title>Lecteur Markdown — Français</title>
 <style>
 /* Thème : couleurs partagées */
-:root{--ink:#24324a;--muted:#526078;--accent:#4938a6;--line:#d8deea}
+:root{--ink:#24324a;--muted:#526078;--accent:#4938a6;--line:#d8deea;--progress-height:0px}
 *{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--progress-height) + 1rem)}
 body{margin:0;background:#f3f5f9;color:var(--ink);font:1rem/1.75 system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input{font:inherit}
 a{color:var(--accent);text-underline-offset:.2em;overflow-wrap:anywhere}
 :focus-visible{outline:3px solid #ad5100;outline-offset:4px}
-.skip{position:absolute;top:-5rem;left:1rem;z-index:3;background:white;padding:.6rem 1rem}
+.skip{position:absolute;top:-5rem;left:1rem;z-index:30;background:white;padding:.6rem 1rem}
 .skip:focus{top:1rem}
 .shell{max-width:1120px;margin:auto;padding:1.5rem}
+.viewer-progress{position:sticky;top:0;z-index:20;background:white;border-bottom:1px solid var(--line);box-shadow:0 3px 14px #24324a1a}
+.progress-inner{max-width:1440px;margin:auto;padding:.45rem 1rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem 1rem;align-items:center;line-height:1.35}
+.progress-summary{display:flex;align-items:baseline;gap:.25rem .8rem;flex-wrap:wrap}
+.progress-summary strong{font-size:.95rem}
+.progress-summary span,.progress-storage{font-size:.8rem;color:var(--muted)}
+.progress-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.progress-actions button{min-height:36px;padding:.3rem .65rem;font-size:.85rem}
+.progress-actions button+button{background:white;color:var(--ink);border-color:var(--line)}
+.progress-inner progress{grid-column:1/-1;width:100%;height:.55rem;accent-color:var(--accent)}
+.progress-storage{grid-column:1/-1;margin:0}
+.progress-storage[data-error="true"]{color:#8a2e14;font-weight:650}
 /* Sommaire flottant : affiché seulement sur les écrans d'au moins 1100 px, à gauche du document */
 .floating-toc,.toc-restore{display:none}
 @media(min-width:1100px){
   body.has-toc>.document-layout,body.has-toc>header>.shell{max-width:1440px;padding-left:calc(260px + 3rem)}
-  .floating-toc,.toc-restore{display:block;position:fixed;left:max(1.5rem,calc((100% - 1440px)/2 + 1.5rem));top:1.5rem;width:260px;z-index:2}
-  .floating-toc{background:white;border:1px solid var(--line);border-radius:.8rem;box-shadow:0 5px 24px #24324a0a;max-height:calc(100dvh - 3rem);display:flex;flex-direction:column}
+  .floating-toc,.toc-restore{display:block;position:fixed;left:max(1.5rem,calc((100% - 1440px)/2 + 1.5rem));top:calc(var(--progress-height) + 1.5rem);width:260px;z-index:2}
+  .floating-toc{background:white;border:1px solid var(--line);border-radius:.8rem;box-shadow:0 5px 24px #24324a0a;max-height:calc(100dvh - var(--progress-height) - 3rem);display:flex;flex-direction:column}
 }
 .toc-header{display:flex;align-items:center;gap:.25rem;padding:.65rem .75rem;border-bottom:1px solid var(--line);flex-shrink:0}
 .toc-header h2{font-size:1rem;margin:0 auto 0 0;line-height:1.4}
@@ -60,6 +74,7 @@ a{color:var(--accent);text-underline-offset:.2em;overflow-wrap:anywhere}
 .toc-links li{margin:.2rem 0}
 .toc-links a{display:block;padding:.45rem .25rem;font-size:.85rem;line-height:1.5;color:#384867;text-decoration:none;border-radius:.3rem}
 .toc-links a:hover,.toc-links a:focus-visible{background:#f0edf9;color:var(--accent)}
+.toc-progress{color:#26734c;font-weight:700;margin-left:.35rem}
 .toc-restore{background:white;color:var(--accent);border-color:var(--line);box-shadow:0 5px 24px #24324a0a}
 /* En-tête : titre, description et propriétés (niveau, durée) issues du front matter */
 header{background:#15213b;color:#f4f7ff;border-top:5px solid #bff5d9}
@@ -101,6 +116,14 @@ main h4{font-size:1.05rem;margin-top:1.7rem}
 .document-section>summary>h2,.document-section>summary>h3,.document-section>summary>h4,.document-section>summary>h5,.document-section>summary>h6{display:inline;margin:0;color:var(--ink)}
 .document-section:not([open])>summary{color:var(--muted)}
 .section-content{min-width:0}
+li.trackable-step{position:relative;padding-left:2.7rem}
+.step-check{position:absolute;top:-.35rem;left:0;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:.35rem;cursor:pointer}
+.step-check:hover{background:#f0edf9}
+.step-check input{width:1.2rem;height:1.2rem;margin:0;accent-color:var(--accent);cursor:pointer}
+li.trackable-step>p:first-of-type{margin-top:0}
+.chapter-progress{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:1.5rem 0;padding:.85rem 1rem;border:1px solid var(--line);border-radius:.5rem;background:#f8f9fc}
+.chapter-progress.is-complete{border-color:#77b693;background:#eff9f3}
+.chapter-progress span{font-size:.9rem;color:var(--muted)}
 p{margin:.8rem 0 1rem}
 ul,ol{padding-left:1.5rem}
 li{margin:.5rem 0;overflow-wrap:anywhere}
@@ -134,13 +157,28 @@ th{background:#eef1f7}
 tr:last-child td{border-bottom:0}
 tbody tr:nth-child(even){background:#fafbfe}
 /* Petits écrans, impression (sections dépliées, commandes masquées) et mode contraste élevé */
-@media(max-width:600px){.shell{padding:1rem}main h2{font-size:1.35rem}th,td{padding:.6rem}}
-@media print{.toolbar,.skip,#viewer-error,.floating-toc,.toc-restore{display:none!important}body.has-toc>.document-layout,body.has-toc>header>.shell{max-width:none;padding:0}header{background:white;color:black;border:0}body{background:white}.shell{padding:0}main{border:0;padding:0}.table-scroll{overflow:visible}pre{background:#eee;color:black}h1,h2,h3,h4,summary{break-after:avoid}img{max-height:18cm;object-fit:contain;break-inside:avoid}}
+@media(max-width:600px){.shell{padding:1rem}main h2{font-size:1.35rem}th,td{padding:.6rem}.progress-inner{grid-template-columns:1fr}.progress-actions,.progress-inner progress,.progress-storage{grid-column:1}}
+@media print{.toolbar,.skip,#viewer-error,.floating-toc,.toc-restore,.progress-actions,.progress-storage,.chapter-progress button{display:none!important}.viewer-progress{position:static;box-shadow:none}body.has-toc>.document-layout,body.has-toc>header>.shell{max-width:none;padding:0}header{background:white;color:black;border:0}body{background:white}.shell{padding:0}main{border:0;padding:0}.table-scroll{overflow:visible}pre{background:#eee;color:black}h1,h2,h3,h4,summary{break-after:avoid}img{max-height:18cm;object-fit:contain;break-inside:avoid}}
 @media(forced-colors:active){header,main,button,blockquote,pre{border:1px solid CanvasText}header{color:CanvasText}}
 </style>
 </head>
 <body>
 <a class="skip" href="#viewer-content">Aller au document</a>
+<div id="viewer-progress" class="viewer-progress" role="region" aria-label="Progression du laboratoire" hidden>
+<div class="progress-inner">
+<div class="progress-summary">
+<strong id="viewer-progress-chapters"></strong>
+<span id="viewer-progress-steps"></span>
+</div>
+<div class="progress-actions">
+<button id="viewer-resume" type="button">Reprendre</button>
+<button id="viewer-progress-reset" type="button">Réinitialiser</button>
+</div>
+<progress id="viewer-progress-bar" max="1" value="0" aria-label="Chapitres terminés"></progress>
+<p id="viewer-progress-storage" class="progress-storage" aria-live="polite"></p>
+<span id="viewer-progress-live" class="sr-only" role="status" aria-live="polite"></span>
+</div>
+</div>
 <!-- En-tête : titre du lab, métadonnées, commandes d'ouverture et emplacement du fichier à sélectionner -->
 <header>
 <div class="shell">
@@ -285,6 +323,14 @@ THE SOFTWARE.
   const tocMinimize = document.getElementById('viewer-toc-minimize');
   const tocClose = document.getElementById('viewer-toc-close');
   const tocRestore = document.getElementById('viewer-toc-restore');
+  const progressPanel = document.getElementById('viewer-progress');
+  const progressChapters = document.getElementById('viewer-progress-chapters');
+  const progressSteps = document.getElementById('viewer-progress-steps');
+  const progressBar = document.getElementById('viewer-progress-bar');
+  const progressStorage = document.getElementById('viewer-progress-storage');
+  const progressLive = document.getElementById('viewer-progress-live');
+  const progressResume = document.getElementById('viewer-resume');
+  const progressReset = document.getElementById('viewer-progress-reset');
   let tocClosed = false;   // sommaire fermé avec ×
   let tocReduced = false;  // sommaire réduit avec −
 
@@ -335,6 +381,10 @@ THE SOFTWARE.
   let displayedFilename = '';         // nom du fichier affiché ('' tant que rien n'est chargé)
   const collapsedByFile = new Map();  // sections repliées, mémorisées par fichier entre deux actualisations
   let printClosed = [];               // sections rouvertes le temps d'une impression
+  const progressByDocument = new Map();
+  let activeProgress = null;
+  let trackedChapters = [];
+  let resumeTarget = null;
 
   // ── 5. Configuration de markdown-it ─────────────────────────────────────────
   // html: true sert uniquement à repérer les ancres <a id="…"></a>. Tout autre HTML brut est rendu comme texte
@@ -474,6 +524,7 @@ THE SOFTWARE.
     // Mise en forme finale : sections repliables (état restauré), sommaire, puis défilement vers l'ancre de l'URL.
     makeSections(collapsedByFile.get(filename) || new Set());
     buildToc();
+    setupProgress(filename, baseUrl, title.textContent);
     // La barre d'outils et l'emplacement ne sont utiles qu'en sélection manuelle.
     toolbar.hidden = !selectionMode;
     fileLocation.hidden = toolbar.hidden;
@@ -580,6 +631,11 @@ THE SOFTWARE.
       const link = document.createElement('a');
       link.href = '#' + encodeURIComponent(heading.id);
       link.textContent = heading.textContent;
+      link.dataset.heading = heading.id;
+      const marker = document.createElement('span');
+      marker.className = 'toc-progress';
+      marker.setAttribute('aria-hidden', 'true');
+      link.append(marker);
       item.append(link);
       list.append(item);
     }
@@ -610,6 +666,217 @@ THE SOFTWARE.
     toc.hidden = false;
     tocRestore.hidden = true;
     tocMinimize.focus({ preventScroll: true });
+  });
+  // ── Suivi des manipulations ──────────────────────────────────────────────────
+  function readProgress(raw) {
+    const saved = JSON.parse(raw);
+    if (!saved || saved.version !== 1 || !Array.isArray(saved.steps) || !Array.isArray(saved.chapters) ||
+        !saved.steps.every(value => typeof value === 'string') || !saved.chapters.every(value => typeof value === 'string')) {
+      throw new Error('Format de progression invalide.');
+    }
+    return { steps: new Set(saved.steps), completed: new Set(saved.chapters) };
+  }
+  function progressFailure(state, message, error) {
+    state.canSave = false;
+    state.error = message;
+    console.warn('Le suivi du lab ne peut pas être enregistré ou restauré.', error);
+  }
+  function getProgressState(filename, baseUrl, title) {
+    const identity = baseUrl || `${location.href.split(/[?#]/)[0]}#${filename}\u001f${title}`;
+    const key = `mark-et-viewer:progress:v1:${identity}`;
+    if (progressByDocument.has(key)) return progressByDocument.get(key);
+    const state = { key, steps: new Set(), completed: new Set(), canSave: true, error: '', byName: !baseUrl };
+    progressByDocument.set(key, state);
+    let raw;
+    try { raw = window.localStorage.getItem(key); }
+    catch (error) {
+      progressFailure(state, 'Stockage local indisponible : la progression ne sera conservée que pendant cette visite.', error);
+      return state;
+    }
+    if (raw !== null) {
+      try { Object.assign(state, readProgress(raw)); }
+      catch (error) {
+        progressFailure(state, 'Progression enregistrée illisible : elle reste intacte ; les nouveaux choix ne dureront que cette visite.', error);
+      }
+    }
+    return state;
+  }
+  function saveProgress(state) {
+    if (!state.canSave) return;
+    try {
+      window.localStorage.setItem(state.key, JSON.stringify({
+        version: 1, steps: [...state.steps], chapters: [...state.completed]
+      }));
+    } catch (error) {
+      progressFailure(state, 'Stockage local indisponible : la progression ne sera conservée que pendant cette visite.', error);
+    }
+  }
+  function updateProgressOffset() {
+    const height = progressPanel.hidden ? '0px' : `${Math.ceil(progressPanel.getBoundingClientRect().height)}px`;
+    if (document.documentElement.style.getPropertyValue('--progress-height') !== height) {
+      document.documentElement.style.setProperty('--progress-height', height);
+    }
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(updateProgressOffset).observe(progressPanel);
+  window.addEventListener('resize', updateProgressOffset);
+
+  function setupProgress(filename, baseUrl, title) {
+    const sections = [...content.querySelectorAll(':scope > .document-section')];
+    const candidates = sections.map(section => {
+      const heading = section.querySelector(':scope > summary > h2');
+      const instructionHeading = [...section.querySelectorAll('.document-section > summary > h3')]
+        .find(item => item.textContent.trim().toLocaleLowerCase('fr-FR') === 'instructions pas à pas');
+      return { section, heading, instructions: instructionHeading?.closest('.document-section') };
+    }).filter(candidate => candidate.heading);
+    const hasInstructions = candidates.some(candidate => candidate.instructions);
+    const chapters = candidates.flatMap(candidate => {
+      const scope = hasInstructions ? candidate.instructions : candidate.section;
+      if (!scope) return [];
+      const items = [...scope.querySelectorAll('ol > li')].filter(item => {
+        const parentItem = item.parentElement.closest('li');
+        return !parentItem || !scope.contains(parentItem);
+      });
+      return items.length ? [{ ...candidate, items }] : [];
+    });
+    trackedChapters = [];
+    activeProgress = null;
+    if (!chapters.length) {
+      progressPanel.hidden = true;
+      updateProgressOffset();
+      return;
+    }
+    const state = getProgressState(filename, baseUrl, title);
+    activeProgress = state;
+    const occurrences = new Map();
+    chapters.forEach(({ section, heading, items }, chapterIndex) => {
+      const chapter = { id: heading.id, title: heading.textContent.trim(), steps: [], section };
+      items.forEach((item, stepIndex) => {
+        const group = item.closest('.document-section');
+        const groupHeading = group?.querySelector(':scope > summary > h3, :scope > summary > h4, :scope > summary > h5, :scope > summary > h6');
+        const paragraph = item.querySelector(':scope > p');
+        const text = (paragraph?.textContent || item.textContent).replace(/\s+/g, ' ').trim().slice(0, 240);
+        const base = `${group?.dataset.heading || chapter.id}\u001f${text}`;
+        const occurrence = (occurrences.get(base) || 0) + 1;
+        occurrences.set(base, occurrence);
+        const key = `${base}\u001f${occurrence}`;
+        let targetId = `viewer-step-${chapterIndex + 1}-${stepIndex + 1}`;
+        while (document.getElementById(targetId)) targetId += '-step';
+        item.id = targetId;
+        item.classList.add('trackable-step');
+        const label = document.createElement('label');
+        label.className = 'step-check';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        const labelText = document.createElement('span');
+        labelText.className = 'sr-only';
+        const ordinal = [...item.parentElement.children].filter(child => child.tagName === 'LI').indexOf(item) + item.parentElement.start;
+        labelText.textContent = `Étape ${ordinal}, ${groupHeading?.textContent || chapter.title} : ${text}`;
+        label.append(checkbox, labelText);
+        item.prepend(label);
+        const step = { key, item, checkbox, label: labelText.textContent };
+        chapter.steps.push(step);
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) state.steps.add(key);
+          else state.steps.delete(key);
+          saveProgress(state);
+          updateProgress(true);
+        });
+      });
+      const footer = document.createElement('div');
+      footer.className = 'chapter-progress';
+      const count = document.createElement('span');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        if (state.completed.has(chapter.id)) state.completed.delete(chapter.id);
+        else state.completed.add(chapter.id);
+        saveProgress(state);
+        updateProgress(true);
+      });
+      footer.append(count, button);
+      section.querySelector(':scope > .section-content').append(footer);
+      Object.assign(chapter, { footer, count, button });
+      trackedChapters.push(chapter);
+    });
+    progressPanel.hidden = false;
+    updateProgress();
+  }
+  function updateProgress(announce = false) {
+    if (!activeProgress) return;
+    const state = activeProgress;
+    let completed = 0;
+    let checked = 0;
+    let totalSteps = 0;
+    for (const chapter of trackedChapters) {
+      const done = state.completed.has(chapter.id);
+      const chapterChecked = chapter.steps.filter(step => state.steps.has(step.key)).length;
+      completed += Number(done);
+      checked += chapterChecked;
+      totalSteps += chapter.steps.length;
+      chapter.footer.classList.toggle('is-complete', done);
+      chapter.count.textContent = `${chapterChecked} / ${chapter.steps.length} étapes cochées`;
+      chapter.button.textContent = done ? 'Annuler la validation du chapitre' : 'Marquer le chapitre comme terminé';
+      chapter.button.setAttribute('aria-label', `${chapter.button.textContent} : ${chapter.title}`);
+      for (const step of chapter.steps) step.checkbox.checked = state.steps.has(step.key);
+    }
+    progressChapters.textContent = `${completed} / ${trackedChapters.length} chapitres terminés`;
+    progressSteps.textContent = `${checked} / ${totalSteps} étapes cochées`;
+    progressBar.max = trackedChapters.length;
+    progressBar.value = completed;
+    progressBar.setAttribute('aria-valuetext', `${completed} sur ${trackedChapters.length} chapitres terminés`);
+    progressStorage.textContent = state.error || (state.byName
+      ? 'Enregistré dans ce navigateur par nom de fichier et titre : le chemin du fichier sélectionné est inconnu.'
+      : 'Enregistré uniquement dans ce navigateur.') + ' Les chapitres se valident séparément des étapes.';
+    progressStorage.dataset.error = String(Boolean(state.error));
+    for (const link of tocLinks.querySelectorAll('a[data-heading]')) {
+      const chapter = trackedChapters.find(item => item.id === link.dataset.heading);
+      const done = chapter && state.completed.has(chapter.id);
+      link.querySelector('.toc-progress').textContent = done ? '✓' : '';
+      if (chapter) link.setAttribute('aria-label', `${chapter.title} — ${done ? 'terminé' : 'non terminé'}`);
+    }
+    const nextChapter = trackedChapters.find(chapter => !state.completed.has(chapter.id));
+    const nextStep = nextChapter?.steps.find(step => !state.steps.has(step.key)) ||
+      (!nextChapter && trackedChapters.flatMap(chapter => chapter.steps).find(step => !state.steps.has(step.key)));
+    resumeTarget = nextStep?.item || nextChapter?.button || null;
+    progressResume.hidden = !resumeTarget;
+    progressResume.setAttribute('aria-label', nextStep ? `Reprendre : ${nextStep.label}` :
+      nextChapter ? `Reprendre : valider ${nextChapter.title}` : 'Reprendre');
+    if (announce) progressLive.textContent = `${progressChapters.textContent} ; ${progressSteps.textContent}.`;
+    updateProgressOffset();
+  }
+  progressResume.addEventListener('click', () => {
+    if (!resumeTarget) return;
+    for (let parent = resumeTarget.parentElement; parent; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
+    resumeTarget.scrollIntoView({ block: 'start' });
+    const control = resumeTarget.matches('button') ? resumeTarget : resumeTarget.querySelector('.step-check input');
+    control?.focus({ preventScroll: true });
+  });
+  progressReset.addEventListener('click', () => {
+    if (!activeProgress || !window.confirm('Réinitialiser la progression de ce lab dans ce navigateur ?')) return;
+    const state = activeProgress;
+    state.steps.clear();
+    state.completed.clear();
+    try {
+      window.localStorage.removeItem(state.key);
+      state.canSave = true;
+      state.error = '';
+      saveProgress(state);
+    } catch (error) {
+      progressFailure(state, 'Stockage local indisponible : la progression ne sera conservée que pendant cette visite.', error);
+    }
+    updateProgress(true);
+  });
+  window.addEventListener('storage', event => {
+    const state = progressByDocument.get(event.key);
+    if (!state || !state.canSave) return;
+    try {
+      Object.assign(state, event.newValue === null ? { steps: new Set(), completed: new Set() } : readProgress(event.newValue));
+    } catch (error) {
+      progressFailure(state, 'Progression enregistrée illisible : elle reste intacte ; les nouveaux choix ne dureront que cette visite.', error);
+    }
+    if (state === activeProgress) updateProgress();
   });
   // ── 9. Sections repliables ───────────────────────────────────────────────────
   // Regroupe chaque titre h2 à h6 avec le contenu qui le suit dans un <details>, en respectant la hiérarchie :
