@@ -1,0 +1,95 @@
+JEU D'E-MAILS D'EXEMPLE — CAS D'USAGE Nº 1 (TRI INTELLIGENT DES E-MAILS)
+=========================================================================
+
+Pourquoi ce fichier ?
+Dans l'environnement d'origine, la boîte de réception du participant contenait déjà
+une série d'e-mails Zava Retail non lus. Sur votre tenant, la boîte est vide : le workflow
+de tri n'aurait rien à trier. Envoyez-vous ces e-mails le jour même du lab (le workflow
+ne regarde que les e-mails NON LUS des dernières 24 heures).
+
+Comment faire ?
+- Depuis Outlook, envoyez chaque e-mail à votre propre adresse (ou demandez à un collègue
+  de vous les envoyer, le tri par expéditeur n'en sera que plus parlant).
+- Ne les ouvrez pas après réception : ils doivent rester NON LUS.
+- Envoyez-en au moins cinq. Les sujets reprennent ceux de l'environnement d'origine ;
+  les corps ont été rédigés pour l'atelier.
+- N'utilisez PAS les mots « Action Required » ni « Urgent » dans les objets ci-dessous :
+  ils sont réservés aux e-mails de test des exercices 3 et 4.
+
+-------------------------------------------------------------------------
+1) Objet : Festive Discount Codes Not Working on Website
+-------------------------------------------------------------------------
+Hi team,
+Several customers report that the FESTIVE20 and DIWALI10 codes fail at checkout on the website.
+We are seeing cart abandonment and complaints on social media. Customer support SLA for these
+tickets is 4 hours. Please investigate today.
+Thanks,
+Customer Support Desk
+
+-------------------------------------------------------------------------
+2) Objet : Refund Approval Needed: $1,250 exceeds threshold
+-------------------------------------------------------------------------
+Hello,
+A customer refund request of $1,250 exceeds the standard approval threshold. The customer is
+waiting and the case is close to breaching our response SLA. Please approve or reject by 4:00 PM today.
+Regards,
+Store 118 - Customer Service
+
+-------------------------------------------------------------------------
+3) Objet : Inventory Alert: Diyas and Lights Running Low
+-------------------------------------------------------------------------
+Hi David,
+Stock of diyas and decorative lights is running low in 12 stores. The next supplier delivery is
+delayed by 3 days, which may cause stock-outs during the festive peak. Please confirm a
+replenishment plan.
+Warehouse Operations
+
+-------------------------------------------------------------------------
+4) Objet : Pending Content Needed for Festive Email Blast
+-------------------------------------------------------------------------
+Hi,
+We still need the final product list and visuals for the festive email blast scheduled for
+tomorrow 6:00 PM. Please send them by end of day so we can upload them to the CRM.
+Thanks,
+Digital Marketing
+
+-------------------------------------------------------------------------
+5) Objet : Store Readiness Checklist for Festive Campaign Launch
+-------------------------------------------------------------------------
+Hello store managers,
+Please complete the store readiness checklist (displays, staffing, POS checks) before Friday EOD.
+Stores that have not submitted it will be followed up individually.
+Regional Operations
+
+-------------------------------------------------------------------------
+6) Objet : Research Request: Gather All Updates on Zava Festive Campaign
+-------------------------------------------------------------------------
+Hi,
+Leadership has asked for a consolidated view of all updates on the festive campaign: risks,
+approvals and next steps. Please compile what you have before tomorrow's review.
+Patricia Gray
+Operations Head
+
+-------------------------------------------------------------------------
+7) Objet : Weekly Update: Zava Festive Campaign Media Performance
+-------------------------------------------------------------------------
+Hi all,
+Quick update on campaign performance this week: CTR +18%, email open rate 31%, website traffic +24%.
+No action needed, sharing for information.
+Media Team
+
+-------------------------------------------------------------------------
+8) Objet : Customer Feedback: Loved the Festive Store Experience
+-------------------------------------------------------------------------
+Hello,
+Sharing a positive customer review: the customer praised the festive decoration and the gift
+wrapping service at our Indore store. Great work by the team!
+Customer Experience
+
+-------------------------------------------------------------------------
+9) Objet : Meeting Invite: Festive Campaign Daily War Room
+-------------------------------------------------------------------------
+Hi,
+The festive campaign daily war room starts tomorrow at 10:00 AM for two weeks.
+Please plan to attend or send a delegate.
+Program Office
