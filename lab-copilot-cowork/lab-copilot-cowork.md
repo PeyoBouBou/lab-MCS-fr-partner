@@ -37,7 +37,7 @@ Le passage de l'assistant qui répond à l'agent qui agit pose des questions tr�
 
 En 5 h 30, vous parcourez toute la gamme, du workflow sans code à l'agent autonome, sur un même scénario d'entreprise.
 
-**À associer à :** lab [Construire un agent intelligent : connaissances, outils et rubriques](../lab-mcs-agent-knowledge-tools/agent-connaissances-outils-rubriques.html), pour approfondir Copilot Studio.
+**À associer à :** lab [Construire un agent intelligent : connaissances, outils et rubriques](../lab-mcs-agent-knowledge-tools/agent-connaissances-outils-rubriques.md), pour approfondir Copilot Studio.
 
 
 
